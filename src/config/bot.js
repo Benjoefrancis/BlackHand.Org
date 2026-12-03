@@ -11,7 +11,7 @@ export const botConfig = {
   // - "invisible" = appears offline
   presence: {
     // Current online state shown on Discord.
-    status: "online",
+    status: "idle",
 
     // Activity lines shown under the bot name.
     // `type` number mapping from Discord:
@@ -24,8 +24,8 @@ export const botConfig = {
     activities: [
       {
         name: "Custom Status", // required by Discord API, not shown in the client
-        state: "stalking",     // this is what people actually see
-        type: 4,               // Custom
+        state: "monitoring",     // this is what people actually see
+        type: 2,               // Custom
       },
     ],
   },
@@ -62,8 +62,8 @@ export const botConfig = {
     // Default questions shown when someone fills out an application.
     defaultQuestions: [
       { question: "What is your name?", required: true },
-      { question: "How old are you?", required: true },
-      { question: "Why do you want to join?", required: true },
+      { question: "Hoew old are you?", required: true },
+      { question: "Why do you want to join?", rquired: true },
     ],
 
     // Embed colors by application status.
