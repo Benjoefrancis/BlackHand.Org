@@ -1,15 +1,20 @@
 // Speaks a member's typed messages in their voice channel, using Lavalink's HTTP source.
+import { createRequire } from 'module';
 import { PermissionFlagsBits } from 'discord.js';
 import { logger } from '../../utils/logger.js';
 import { botHasPermission } from '../../utils/permissionGuard.js';
 import { getGuildMusicData } from './playerStore.js';
 
-const TTS_URL = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob';
-const LANGUAGE = 'ml';
+const require = createRequire(import.meta.url);
+const { Track } = require('riffy');
+
+// Flowery TTS voice: Sobhana, Malayalam (India)
+const VOICE_ID = '4a7b9123-c9f7-53d1-99ae-34f305572781';
 const MAX_CHARS = 180;
 
 const sessions = new Map(); // guildId -> Map(userId -> text channel id)
 const chains = new Map(); // guildId -> promise, so messages are handled in order
+const ttsTracks = new WeakSet(); // tracks created by /speak
 
 export function enableSpeak(guildId, userId, channelId) {
     if (!sessions.has(guildId)) sessions.set(guildId, new Map());
@@ -26,7 +31,7 @@ export function isSpeakActive(guildId) {
 }
 
 export function isTtsTrack(track) {
-    return Boolean(track?.info?.uri?.startsWith(TTS_URL));
+    return Boolean(track) && ttsTracks.has(track);
 }
 
 export async function handleSpeakMessage(message, client) {
@@ -82,10 +87,18 @@ async function speak(message, client, text) {
         });
     }
 
-    const query = `${TTS_URL}&tl=${LANGUAGE}&q=${encodeURIComponent(text)}`;
-    const result = await client.riffy.resolve({ query, requester: message.author });
-    const track = result?.tracks?.[0];
-    if (!track) throw new Error(`Lavalink could not load the speech audio (${result?.loadType})`);
+    // Riffy's resolve() would turn this into a YouTube search, so ask Lavalink directly.
+    const identifier = `ftts://${encodeURIComponent(text)}?voice=${VOICE_ID}&translate=false`;
+    const node = player.node;
+    const result = await node.rest.makeRequest(
+        'GET',
+        `/${node.rest.version}/loadtracks?identifier=${encodeURIComponent(identifier)}`,
+    );
+    if (result?.loadType !== 'track') {
+        throw new Error(`Lavalink could not load the speech audio (${result?.data?.message || result?.loadType})`);
+    }
+    const track = new Track(result.data, message.author, node);
+    ttsTracks.add(track);
 
     if (player.loop && player.loop !== 'none') player.setLoop('none'); // never repeat speech
     track.info.requester = message.author;
