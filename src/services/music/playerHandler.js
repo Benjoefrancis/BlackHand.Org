@@ -6,6 +6,7 @@ import {
     buildNowPlayingEmbed,
     buildPlayerButtonRows,
 } from './musicEmbeds.js';
+import { isTtsTrack, isSpeakActive } from './tts.js';
 
 const UPDATE_INTERVAL_MS = 15 * 1000;
 const IDLE_DISCONNECT_MS = 30 * 1000;
@@ -124,6 +125,14 @@ export function setupPlayerHandler(client) {
         try {
             const guildData = getGuildMusicData(player.guildId);
 
+            if (isTtsTrack(track)) {
+                if (guildData.idleTimeout) {
+                    clearTimeout(guildData.idleTimeout);
+                    guildData.idleTimeout = null;
+                }
+                return;
+            }
+
             // Keep the Lavalink player's loop mode aligned with the stored preference.
             // Skip temporarily clears track-loop so it can advance; restore it here.
             if (guildData.loop && player.loop !== guildData.loop) {
@@ -156,6 +165,11 @@ export function setupPlayerHandler(client) {
         try {
             const guildData = getGuildMusicData(player.guildId);
             clearUpdateInterval(guildData);
+
+            // Stay in the voice channel while someone is using /speak.
+            if (isSpeakActive(player.guildId) && isTtsTrack(player.current || player.previous)) {
+                return;
+            }
 
             if (guildData.autoplay) {
                 player.autoplay(player);
